@@ -50,7 +50,7 @@
     }
 
     .status-idle { background: #21262d; color: #8b949e; }
-    .status-running { background: #1f6feb33; color: #58a6ff; }
+    .status-watching { background: #1f6feb33; color: #58a6ff; }
     .status-completed { background: #238636; color: #7ee787; }
     .status-error { background: #da363333; color: #f85149; }
     .status-stopped { background: #6e768133; color: #8b949e; }
@@ -62,7 +62,7 @@
       background: currentColor;
     }
 
-    .status-running .status-dot {
+    .status-watching .status-dot {
       animation: pulse 1.5s ease-in-out infinite;
     }
 
@@ -91,8 +91,7 @@
       color: #f0f6fc;
     }
 
-    .input-group input,
-    .input-group textarea {
+    .input-group select {
       width: 100%;
       padding: 10px 12px;
       background: #0d1117;
@@ -101,23 +100,31 @@
       color: #c9d1d9;
       font-size: 14px;
       font-family: inherit;
+      cursor: pointer;
     }
 
-    .input-group textarea {
-      resize: vertical;
-      min-height: 80px;
-    }
-
-    .input-group input:focus,
-    .input-group textarea:focus {
+    .input-group select:focus {
       outline: none;
       border-color: #58a6ff;
       box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.15);
     }
 
+    .select-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .select-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .button-group {
       display: flex;
       gap: 12px;
+      align-items: center;
     }
 
     button {
@@ -139,6 +146,16 @@
       background: #2ea043;
     }
 
+    .btn-secondary {
+      background: #21262d;
+      color: #c9d1d9;
+      border-color: #30363d;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #30363d;
+    }
+
     .btn-danger {
       background: #da3633;
       color: #fff;
@@ -151,6 +168,25 @@
     button:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #58a6ff;
+    }
+
+    .checkbox-group label {
+      font-size: 14px;
+      color: #8b949e;
+      cursor: pointer;
     }
 
     .main-content {
@@ -205,6 +241,11 @@
     .message-assistant {
       background: #1f6feb22;
       border-left: 3px solid #58a6ff;
+    }
+
+    .message-user {
+      background: #a371f722;
+      border-left: 3px solid #a371f7;
     }
 
     .message-tool {
@@ -353,19 +394,25 @@
       color: #8b949e;
     }
 
-    .prompt-display {
+    .session-info {
       background: #0d1117;
       padding: 12px;
       border-radius: 6px;
       font-size: 14px;
       margin-bottom: 16px;
-      border-left: 3px solid #a371f7;
+      border-left: 3px solid #58a6ff;
     }
 
-    .prompt-label {
+    .session-info-label {
       font-size: 12px;
       color: #8b949e;
       margin-bottom: 4px;
+    }
+
+    .session-info-value {
+      font-family: 'SF Mono', Monaco, 'Courier New', monospace;
+      font-size: 12px;
+      word-break: break-all;
     }
 
     .stats {
@@ -393,6 +440,39 @@
       color: #8b949e;
       margin-top: 4px;
     }
+
+    .session-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+      margin-left: 8px;
+    }
+
+    .session-badge.agent {
+      background: #1f6feb33;
+      color: #58a6ff;
+    }
+
+    .session-badge.main {
+      background: #23863633;
+      color: #7ee787;
+    }
+
+    .refresh-icon {
+      display: inline-block;
+      transition: transform 0.3s;
+    }
+
+    .refresh-icon.spinning {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
   </style>
 </head>
 <body>
@@ -406,17 +486,30 @@
     </header>
 
     <div class="input-section">
-      <div class="input-group">
-        <label for="prompt">Prompt</label>
-        <textarea id="prompt" placeholder="Enter your prompt for Claude Code..."></textarea>
-      </div>
-      <div class="input-group">
-        <label for="working-dir">Working Directory (optional)</label>
-        <input type="text" id="working-dir" placeholder="Leave empty for current directory">
+      <div class="select-row">
+        <div class="input-group">
+          <label for="project-select">Project</label>
+          <select id="project-select">
+            <option value="">Select a project...</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="session-select">Session</label>
+          <select id="session-select" disabled>
+            <option value="">Select a session...</option>
+          </select>
+        </div>
       </div>
       <div class="button-group">
-        <button class="btn-primary" id="start-btn">Start Task</button>
+        <button class="btn-primary" id="watch-btn" disabled>Watch Session</button>
         <button class="btn-danger" id="stop-btn" disabled>Stop</button>
+        <button class="btn-secondary" id="refresh-btn">
+          <span class="refresh-icon" id="refresh-icon">&#8635;</span> Refresh
+        </button>
+        <div class="checkbox-group">
+          <input type="checkbox" id="from-beginning" checked>
+          <label for="from-beginning">Load history</label>
+        </div>
       </div>
     </div>
 
@@ -428,8 +521,8 @@
         </div>
         <div class="panel-content" id="messages-container">
           <div class="empty-state">
-            <div class="empty-state-icon">&#128172;</div>
-            <p>No activity yet. Start a task to see Claude Code in action.</p>
+            <div class="empty-state-icon">&#128065;</div>
+            <p>Select a project and session to start monitoring.</p>
           </div>
         </div>
       </div>
@@ -453,22 +546,29 @@
     // State
     let state = {
       status: 'idle',
-      prompt: '',
+      sessionId: '',
+      sessionPath: '',
+      projectPath: '',
       messages: [],
       todos: [],
       startTime: null,
-      endTime: null
+      lastUpdate: null
     };
+    let projects = [];
+    let sessions = [];
     let eventSource = null;
     let timerInterval = null;
 
     // DOM Elements
     const statusBadge = document.getElementById('status-badge');
     const statusText = document.getElementById('status-text');
-    const promptInput = document.getElementById('prompt');
-    const workingDirInput = document.getElementById('working-dir');
-    const startBtn = document.getElementById('start-btn');
+    const projectSelect = document.getElementById('project-select');
+    const sessionSelect = document.getElementById('session-select');
+    const watchBtn = document.getElementById('watch-btn');
     const stopBtn = document.getElementById('stop-btn');
+    const refreshBtn = document.getElementById('refresh-btn');
+    const refreshIcon = document.getElementById('refresh-icon');
+    const fromBeginningCheckbox = document.getElementById('from-beginning');
     const messagesContainer = document.getElementById('messages-container');
     const todosContainer = document.getElementById('todos-container');
     const timerEl = document.getElementById('timer');
@@ -507,7 +607,63 @@
       }
     }
 
+    // Fetch projects
+    async function fetchProjects() {
+      try {
+        refreshIcon.classList.add('spinning');
+        const response = await fetch('/projects');
+        const data = await response.json();
+        projects = data.projects || [];
+        renderProjectSelect();
+      } catch (err) {
+        console.error('Failed to fetch projects:', err);
+      } finally {
+        refreshIcon.classList.remove('spinning');
+      }
+    }
+
+    // Fetch sessions for a project
+    async function fetchSessions(projectId) {
+      try {
+        const response = await fetch(`/sessions/${encodeURIComponent(projectId)}`);
+        const data = await response.json();
+        sessions = data.sessions || [];
+        renderSessionSelect();
+      } catch (err) {
+        console.error('Failed to fetch sessions:', err);
+        sessions = [];
+        renderSessionSelect();
+      }
+    }
+
     // Render functions
+    function renderProjectSelect() {
+      projectSelect.innerHTML = '<option value="">Select a project...</option>';
+      for (const project of projects) {
+        const option = document.createElement('option');
+        option.value = project.id;
+        option.textContent = project.path;
+        projectSelect.appendChild(option);
+      }
+    }
+
+    function renderSessionSelect() {
+      sessionSelect.innerHTML = '<option value="">Select a session...</option>';
+      sessionSelect.disabled = sessions.length === 0;
+
+      for (const session of sessions) {
+        const option = document.createElement('option');
+        option.value = session.fullPath;
+        const modified = new Date(session.modified).toLocaleString();
+        const badge = session.isAgent ? ' [Agent]' : ' [Main]';
+        const size = formatBytes(session.size);
+        option.textContent = `${session.id}${badge} - ${modified} (${size})`;
+        sessionSelect.appendChild(option);
+      }
+
+      updateWatchButton();
+    }
+
     function renderAll() {
       renderStatus();
       renderMessages();
@@ -517,36 +673,46 @@
 
     function renderStatus() {
       statusBadge.className = `status-badge status-${state.status}`;
-      statusText.textContent = state.status.charAt(0).toUpperCase() + state.status.slice(1);
+      const statusLabels = {
+        idle: 'Idle',
+        watching: 'Watching',
+        error: 'Error'
+      };
+      statusText.textContent = statusLabels[state.status] || state.status;
 
-      startBtn.disabled = state.status === 'running';
-      stopBtn.disabled = state.status !== 'running';
+      stopBtn.disabled = state.status !== 'watching';
 
-      if (state.status === 'running' && !timerInterval) {
+      if (state.status === 'watching' && !timerInterval) {
         timerInterval = setInterval(updateTimer, 1000);
-      } else if (state.status !== 'running' && timerInterval) {
+      } else if (state.status !== 'watching' && timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
       }
+
+      updateWatchButton();
+    }
+
+    function updateWatchButton() {
+      watchBtn.disabled = !sessionSelect.value || state.status === 'watching';
     }
 
     function renderMessages() {
       if (state.messages.length === 0) {
         messagesContainer.innerHTML = `
           <div class="empty-state">
-            <div class="empty-state-icon">&#128172;</div>
-            <p>No activity yet. Start a task to see Claude Code in action.</p>
+            <div class="empty-state-icon">&#128065;</div>
+            <p>${state.status === 'watching' ? 'Waiting for activity...' : 'Select a project and session to start monitoring.'}</p>
           </div>
         `;
         return;
       }
 
       let html = '';
-      if (state.prompt) {
+      if (state.sessionId) {
         html += `
-          <div class="prompt-display">
-            <div class="prompt-label">Prompt</div>
-            ${escapeHtml(state.prompt)}
+          <div class="session-info">
+            <div class="session-info-label">Session ID</div>
+            <div class="session-info-value">${escapeHtml(state.sessionId)}</div>
           </div>
         `;
       }
@@ -611,7 +777,7 @@
       }
 
       const start = new Date(state.startTime);
-      const end = state.endTime ? new Date(state.endTime) : new Date();
+      const end = state.lastUpdate ? new Date(state.lastUpdate) : new Date();
       const diff = Math.floor((end - start) / 1000);
 
       const mins = Math.floor(diff / 60).toString().padStart(2, '0');
@@ -629,6 +795,7 @@
     function getMessageLabel(type) {
       const labels = {
         assistant: 'Claude',
+        user: 'User',
         tool: 'Tool Use',
         tool_result: 'Tool Result',
         error: 'Error',
@@ -653,6 +820,14 @@
       return msg.content;
     }
 
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
     function toggleExpand(id) {
       const el = document.getElementById(id);
       const btn = el.nextElementSibling;
@@ -666,20 +841,34 @@
     }
 
     // Event handlers
-    startBtn.addEventListener('click', async () => {
-      const prompt = promptInput.value.trim();
-      if (!prompt) {
-        alert('Please enter a prompt');
+    projectSelect.addEventListener('change', async () => {
+      const projectId = projectSelect.value;
+      if (projectId) {
+        await fetchSessions(projectId);
+      } else {
+        sessions = [];
+        renderSessionSelect();
+      }
+    });
+
+    sessionSelect.addEventListener('change', () => {
+      updateWatchButton();
+    });
+
+    watchBtn.addEventListener('click', async () => {
+      const sessionPath = sessionSelect.value;
+      if (!sessionPath) {
+        alert('Please select a session');
         return;
       }
 
       try {
-        const response = await fetch('/start', {
+        const response = await fetch('/watch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            prompt,
-            workingDir: workingDirInput.value.trim() || undefined
+            sessionPath,
+            fromBeginning: fromBeginningCheckbox.checked
           })
         });
 
@@ -688,7 +877,7 @@
           alert(result.error);
         }
       } catch (err) {
-        alert('Failed to start task: ' + err.message);
+        alert('Failed to start watching: ' + err.message);
       }
     });
 
@@ -700,12 +889,20 @@
           alert(result.error);
         }
       } catch (err) {
-        alert('Failed to stop task: ' + err.message);
+        alert('Failed to stop watching: ' + err.message);
+      }
+    });
+
+    refreshBtn.addEventListener('click', async () => {
+      await fetchProjects();
+      if (projectSelect.value) {
+        await fetchSessions(projectSelect.value);
       }
     });
 
     // Initialize
     connect();
+    fetchProjects();
   </script>
 </body>
 </html>
